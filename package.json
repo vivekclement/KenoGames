@@ -2,23 +2,24 @@
   "name": "game-hub",
   "version": "1.0.0",
   "description": "A collection of HTML5 games including Tic Tac Toe, Bubble Shooter, and Galactic Space Shooter",
-  "main": "server.js",
+  "main": "index.html",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node server.js"
-  },
-  "engines": {
-    "node": "18.x"
-  },
-  "dependencies": {
-    "express": "^4.18.2"
+    "dev": "python -m http.server 8888",
+    "build": "echo 'No build step required for static site'",
+    "start": "python -m http.server 8888"
   },
   "keywords": [
     "games",
     "html5",
     "javascript",
-    "heroku"
+    "netlify",
+    "static-site"
   ],
   "author": "Game Hub",
-  "license": "MIT"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/your-username/game-hub.git"
+  },
+  "homepage": "https://your-game-hub.netlify.app"
 }
