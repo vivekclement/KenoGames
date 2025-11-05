@@ -1,0 +1,24 @@
+{
+  "name": "game-hub",
+  "version": "1.0.0",
+  "description": "A collection of HTML5 games including Tic Tac Toe, Bubble Shooter, and Galactic Space Shooter",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": "18.x"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  },
+  "keywords": [
+    "games",
+    "html5",
+    "javascript",
+    "heroku"
+  ],
+  "author": "Game Hub",
+  "license": "MIT"
+}

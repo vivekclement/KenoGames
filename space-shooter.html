@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Galactic Space Shooter</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #000;
+            font-family: 'Courier New', monospace;
+            overflow: hidden;
+            color: #fff;
+        }
+
+        canvas {
+            display: block;
+            background: radial-gradient(ellipse at center, #1a1a2e 0%, #16213e 50%, #0f0f23 100%);
+        }
+
+        .ui {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            z-index: 100;
+            color: #00ff00;
+            font-size: 14px;
+            text-shadow: 0 0 10px #00ff00;
+        }
+
+        .weapon-selector {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            z-index: 100;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px;
+            border-radius: 10px;
+            border: 2px solid #00ff00;
+        }
+
+        .weapon-btn {
+            background: rgba(0, 255, 0, 0.2);
+            border: 1px solid #00ff00;
+            color: #00ff00;
+            padding: 8px 12px;
+            margin: 2px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.3s;
+        }
+
+        .weapon-btn:hover, .weapon-btn.active {
+            background: rgba(0, 255, 0, 0.5);
+            box-shadow: 0 0 15px #00ff00;
+        }
+
+        .multiplayer-panel {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            z-index: 100;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px;
+            border-radius: 10px;
+            border: 2px solid #0099ff;
+        }
+
+        .mp-btn {
+            background: rgba(0, 153, 255, 0.2);
+            border: 1px solid #0099ff;
+            color: #0099ff;
+            padding: 8px 12px;
+            margin: 2px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .mp-btn:hover {
+            background: rgba(0, 153, 255, 0.5);
+        }
+
+        .game-over {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            border: 2px solid #ff0000;
+            display: none;
+            z-index: 200;
+        }
+
+        .restart-btn {
+            background: #ff0000;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 15px;
+            font-size: 16px;
+        }
+
+        .controls {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            font-size: 12px;
+            color: #888;
+            text-align: right;
+        }
+
+        .stars {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .star {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            animation: twinkle 2s infinite;
+        }
+
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="stars" id="stars"></div>
+    
+    <canvas id="gameCanvas"></canvas>
+    
+    <div class="ui">
+        <div>Score: <span id="score">0</span></div>
+        <div>Lives: <span id="lives">3</span></div>
+        <div>Level: <span id="level">1</span></div>
+        <div>Weapon: <span id="currentWeapon">Laser</span></div>
+        <div id="player2Info" style="display: none;">
+            <hr style="margin: 10px 0;">
+            <div>P2 Score: <span id="score2">0</span></div>
+            <div>P2 Lives: <span id="lives2">3</span></div>
+        </div>
+    </div>
+
+    <div class="weapon-selector">
+        <div style="color: #00ff00; margin-bottom: 10px;">WEAPONS</div>
+        <button class="weapon-btn active" data-weapon="laser">Laser</button>
+        <button class="weapon-btn" data-weapon="plasma">Plasma</button>
+        <button class="weapon-btn" data-weapon="missile">Missile</button>
+        <button class="weapon-btn" data-weapon="spread">Spread</button>
+    </div>
+
+    <div class="multiplayer-panel">
+        <div style="color: #0099ff; margin-bottom: 10px;">MULTIPLAYER</div>
+        <button class="mp-btn" onclick="startSinglePlayer()">Single Player</button>
+        <button class="mp-btn" onclick="startMultiplayer()">2 Players</button>
+        <div id="connectionStatus" style="margin-top: 10px; font-size: 11px;"></div>
+    </div>
+
+    <div class="controls">
+        <div>Player 1: WASD + SPACE</div>
+        <div id="p2Controls" style="display: none;">Player 2: Arrow Keys + ENTER</div>
+        <div>ESC: Pause</div>
+    </div>
+
+    <div class="game-over" id="gameOver">
+        <h2>GAME OVER</h2>
+        <p>Final Score: <span id="finalScore">0</span></p>
+        <button class="restart-btn" onclick="restartGame()">RESTART MISSION</button>
+        <button class="restart-btn" onclick="window.location.href='index.html'" style="background: #333; margin-left: 10px;">BACK TO HUB</button>
+    </div>
+
+    <script>
+        // Game setup
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        // Game state
+        let gameRunning = false;
+        let gamePaused = false;
+        let multiplayerMode = false;
+        let score = 0;
+        let level = 1;
+        let enemySpawnRate = 0.02;
+
+        // Players
+        let player1 = {
+            x: canvas.width / 2 - 100,
+            y: canvas.height - 100,
+            width: 40,
+            height: 40,
+            lives: 3,
+            weapon: 'laser',
+            score: 0,
+            color: '#00ff00'
+        };
+
+        let player2 = {
+            x: canvas.width / 2 + 100,
+            y: canvas.height - 100,
+            width: 40,
+            height: 40,
+            lives: 3,
+            weapon: 'laser',
+            score: 0,
+            color: '#0099ff'
+        };
+
+        // Game objects
+        let bullets = [];
+        let enemies = [];
+        let powerups = [];
+        let explosions = [];
+        let particles = [];
+
+        // Input handling
+        let keys = {};
+        let lastShot = 0;
+        let lastShot2 = 0;
+
+        // Weapon configurations
+        const weapons = {
+            laser: { damage: 1, speed: 8, cooldown: 150, color: '#00ff00', sound: 'laser' },
+            plasma: { damage: 2, speed: 6, cooldown: 300, color: '#ff00ff', sound: 'plasma' },
+            missile: { damage: 3, speed: 4, cooldown: 500, color: '#ff0000', sound: 'missile' },
+            spread: { damage: 1, speed: 7, cooldown: 200, color: '#ffff00', sound: 'spread' }
+        };
+
+        // Sound effects (using Web Audio API)
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function createSound(frequency, duration, type = 'sine') {
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.frequency.setValueAtTime(frequency, audioContext.currentTime);
+            oscillator.type = type;
+            
+            gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + duration);
+            
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + duration);
+        }
+
+        function playSound(type) {
+            try {
+                switch(type) {
+                    case 'laser':
+                        createSound(800, 0.1, 'sawtooth');
+                        break;
+                    case 'plasma':
+                        createSound(400, 0.2, 'square');
+                        break;
+                    case 'missile':
+                        createSound(200, 0.3, 'triangle');
+                        break;
+                    case 'spread':
+                        createSound(600, 0.15, 'sine');
+                        break;
+                    case 'explosion':
+                        createSound(150, 0.5, 'sawtooth');
+                        break;
+                    case 'powerup':
+                        createSound(1000, 0.3, 'sine');
+                        break;
+                }
+            } catch(e) {
+                console.log('Audio not available');
+            }
+        }
+
+        // Initialize stars
+        function createStars() {
+            const starsContainer = document.getElementById('stars');
+            for (let i = 0; i < 100; i++) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 100 + '%';
+                star.style.width = star.style.height = Math.random() * 3 + 1 + 'px';
+                star.style.animationDelay = Math.random() * 2 + 's';
+                starsContainer.appendChild(star);
+            }
+        }
+
+        // Game functions
+        function startSinglePlayer() {
+            multiplayerMode = false;
+            document.getElementById('player2Info').style.display = 'none';
+            document.getElementById('p2Controls').style.display = 'none';
+            document.getElementById('connectionStatus').textContent = 'Single Player Mode';
+            initGame();
+        }
+
+        function startMultiplayer() {
+            multiplayerMode = true;
+            document.getElementById('player2Info').style.display = 'block';
+            document.getElementById('p2Controls').style.display = 'block';
+            document.getElementById('connectionStatus').textContent = 'Local Multiplayer Active';
+            initGame();
+        }
+
+        function initGame() {
+            gameRunning = true;
+            gamePaused = false;
+            score = 0;
+            level = 1;
+            enemySpawnRate = 0.02;
+            
+            // Reset players
+            player1.lives = 3;
+            player1.score = 0;
+            player1.x = canvas.width / 2 - (multiplayerMode ? 100 : 0);
+            
+            if (multiplayerMode) {
+                player2.lives = 3;
+                player2.score = 0;
+                player2.x = canvas.width / 2 + 100;
+            }
+            
+            // Clear arrays
+            bullets = [];
+            enemies = [];
+            powerups = [];
+            explosions = [];
+            particles = [];
+            
+            updateUI();
+            gameLoop();
+        }
+
+        function shoot(player, isPlayer2 = false) {
+            const now = Date.now();
+            const lastShotTime = isPlayer2 ? lastShot2 : lastShot;
+            const weapon = weapons[player.weapon];
+            
+            if (now - lastShotTime < weapon.cooldown) return;
+            
+            if (isPlayer2) {
+                lastShot2 = now;
+            } else {
+                lastShot = now;
+            }
+            
+            playSound(weapon.sound);
+            
+            if (player.weapon === 'spread') {
+                // Spread shot
+                for (let i = -1; i <= 1; i++) {
+                    bullets.push({
+                        x: player.x + player.width / 2,
+                        y: player.y,
+                        vx: i * 2,
+                        vy: -weapon.speed,
+                        damage: weapon.damage,
+                        color: weapon.color,
+                        owner: isPlayer2 ? 'player2' : 'player1'
+                    });
+                }
+            } else {
+                bullets.push({
+                    x: player.x + player.width / 2,
+                    y: player.y,
+                    vx: 0,
+                    vy: -weapon.speed,
+                    damage: weapon.damage,
+                    color: weapon.color,
+                    owner: isPlayer2 ? 'player2' : 'player1'
+                });
+            }
+        }
+
+        function spawnEnemy() {
+            if (Math.random() < enemySpawnRate) {
+                const enemyTypes = ['basic', 'fast', 'tank'];
+                const type = enemyTypes[Math.floor(Math.random() * enemyTypes.length)];
+                
+                let enemy = {
+                    x: Math.random() * (canvas.width - 40),
+                    y: -40,
+                    width: 40,
+                    height: 40,
+                    type: type,
+                    health: type === 'tank' ? 3 : 1,
+                    maxHealth: type === 'tank' ? 3 : 1,
+                    speed: type === 'fast' ? 4 : type === 'tank' ? 1 : 2,
+                    color: type === 'tank' ? '#ff0000' : type === 'fast' ? '#ffff00' : '#ff6600',
+                    lastShot: 0
+                };
+                
+                enemies.push(enemy);
+            }
+        }
+
+        function spawnPowerup() {
+            if (Math.random() < 0.001) {
+                const types = ['health', 'weapon', 'score'];
+                const type = types[Math.floor(Math.random() * types.length)];
+                
+                powerups.push({
+                    x: Math.random() * (canvas.width - 30),
+                    y: -30,
+                    width: 30,
+                    height: 30,
+                    type: type,
+                    color: type === 'health' ? '#00ff00' : type === 'weapon' ? '#ff00ff' : '#ffff00',
+                    speed: 2
+                });
+            }
+        }
+
+        function createExplosion(x, y, size = 30) {
+            playSound('explosion');
+            
+            explosions.push({
+                x: x,
+                y: y,
+                size: size,
+                maxSize: size,
+                life: 30,
+                maxLife: 30
+            });
+            
+            // Create particles
+            for (let i = 0; i < 10; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 10,
+                    vy: (Math.random() - 0.5) * 10,
+                    life: 60,
+                    color: `hsl(${Math.random() * 60}, 100%, 50%)`
+                });
+            }
+        }
+
+        function updateGame() {
+            if (!gameRunning || gamePaused) return;
+            
+            // Move player 1
+            if (keys['a'] || keys['A']) player1.x = Math.max(0, player1.x - 5);
+            if (keys['d'] || keys['D']) player1.x = Math.min(canvas.width - player1.width, player1.x + 5);
+            if (keys['w'] || keys['W']) player1.y = Math.max(0, player1.y - 5);
+            if (keys['s'] || keys['S']) player1.y = Math.min(canvas.height - player1.height, player1.y + 5);
+            if (keys[' ']) shoot(player1);
+            
+            // Move player 2 (if multiplayer)
+            if (multiplayerMode) {
+                if (keys['ArrowLeft']) player2.x = Math.max(0, player2.x - 5);
+                if (keys['ArrowRight']) player2.x = Math.min(canvas.width - player2.width, player2.x + 5);
+                if (keys['ArrowUp']) player2.y = Math.max(0, player2.y - 5);
+                if (keys['ArrowDown']) player2.y = Math.min(canvas.height - player2.height, player2.y + 5);
+                if (keys['Enter']) shoot(player2, true);
+            }
+            
+            // Update bullets
+            bullets = bullets.filter(bullet => {
+                bullet.x += bullet.vx;
+                bullet.y += bullet.vy;
+                return bullet.y > -10 && bullet.y < canvas.height + 10 && 
+                       bullet.x > -10 && bullet.x < canvas.width + 10;
+            });
+            
+            // Update enemies
+            enemies.forEach(enemy => {
+                enemy.y += enemy.speed;
+                
+                // Enemy shooting
+                if (Math.random() < 0.005 && enemy.y > 50) {
+                    bullets.push({
+                        x: enemy.x + enemy.width / 2,
+                        y: enemy.y + enemy.height,
+                        vx: 0,
+                        vy: 3,
+                        damage: 1,
+                        color: '#ff0000',
+                        owner: 'enemy'
+                    });
+                }
+            });
+            
+            // Update powerups
+            powerups.forEach(powerup => {
+                powerup.y += powerup.speed;
+            });
+            
+            // Update explosions
+            explosions = explosions.filter(explosion => {
+                explosion.life--;
+                explosion.size = (explosion.life / explosion.maxLife) * explosion.maxSize;
+                return explosion.life > 0;
+            });
+            
+            // Update particles
+            particles = particles.filter(particle => {
+                particle.x += particle.vx;
+                particle.y += particle.vy;
+                particle.life--;
+                return particle.life > 0;
+            });
+            
+            // Collision detection
+            checkCollisions();
+            
+            // Spawn enemies and powerups
+            spawnEnemy();
+            spawnPowerup();
+            
+            // Remove off-screen enemies
+            enemies = enemies.filter(enemy => enemy.y < canvas.height + 50);
+            powerups = powerups.filter(powerup => powerup.y < canvas.height + 50);
+            
+            // Level progression
+            if (score > level * 1000) {
+                level++;
+                enemySpawnRate = Math.min(0.05, enemySpawnRate + 0.005);
+                updateUI();
+            }
+        }
+
+        function checkCollisions() {
+            // Bullet vs Enemy collisions
+            bullets.forEach((bullet, bulletIndex) => {
+                if (bullet.owner === 'enemy') return;
+                
+                enemies.forEach((enemy, enemyIndex) => {
+                    if (bullet.x < enemy.x + enemy.width &&
+                        bullet.x + 5 > enemy.x &&
+                        bullet.y < enemy.y + enemy.height &&
+                        bullet.y + 10 > enemy.y) {
+                        
+                        enemy.health -= bullet.damage;
+                        bullets.splice(bulletIndex, 1);
+                        
+                        if (enemy.health <= 0) {
+                            createExplosion(enemy.x + enemy.width / 2, enemy.y + enemy.height / 2);
+                            
+                            const points = enemy.type === 'tank' ? 30 : enemy.type === 'fast' ? 20 : 10;
+                            if (bullet.owner === 'player1') {
+                                player1.score += points;
+                            } else if (bullet.owner === 'player2') {
+                                player2.score += points;
+                            }
+                            
+                            enemies.splice(enemyIndex, 1);
+                            updateUI();
+                        }
+                    }
+                });
+            });
+            
+            // Enemy bullet vs Player collisions
+            bullets.forEach((bullet, bulletIndex) => {
+                if (bullet.owner !== 'enemy') return;
+                
+                // Check player 1
+                if (bullet.x < player1.x + player1.width &&
+                    bullet.x + 5 > player1.x &&
+                    bullet.y < player1.y + player1.height &&
+                    bullet.y + 10 > player1.y) {
+                    
+                    player1.lives--;
+                    bullets.splice(bulletIndex, 1);
+                    createExplosion(player1.x + player1.width / 2, player1.y + player1.height / 2, 20);
+                    
+                    if (player1.lives <= 0 && (!multiplayerMode || player2.lives <= 0)) {
+                        gameOver();
+                    }
+                    updateUI();
+                }
+                
+                // Check player 2 (if multiplayer)
+                if (multiplayerMode &&
+                    bullet.x < player2.x + player2.width &&
+                    bullet.x + 5 > player2.x &&
+                    bullet.y < player2.y + player2.height &&
+                    bullet.y + 10 > player2.y) {
+                    
+                    player2.lives--;
+                    bullets.splice(bulletIndex, 1);
+                    createExplosion(player2.x + player2.width / 2, player2.y + player2.height / 2, 20);
+                    
+                    if (player2.lives <= 0 && player1.lives <= 0) {
+                        gameOver();
+                    }
+                    updateUI();
+                }
+            });
+            
+            // Powerup vs Player collisions
+            powerups.forEach((powerup, powerupIndex) => {
+                // Check player 1
+                if (powerup.x < player1.x + player1.width &&
+                    powerup.x + powerup.width > player1.x &&
+                    powerup.y < player1.y + player1.height &&
+                    powerup.y + powerup.height > player1.y) {
+                    
+                    applyPowerup(powerup, player1);
+                    powerups.splice(powerupIndex, 1);
+                }
+                
+                // Check player 2 (if multiplayer)
+                if (multiplayerMode &&
+                    powerup.x < player2.x + player2.width &&
+                    powerup.x + powerup.width > player2.x &&
+                    powerup.y < player2.y + player2.height &&
+                    powerup.y + powerup.height > player2.y) {
+                    
+                    applyPowerup(powerup, player2);
+                    powerups.splice(powerupIndex, 1);
+                }
+            });
+        }
+
+        function applyPowerup(powerup, player) {
+            playSound('powerup');
+            
+            switch(powerup.type) {
+                case 'health':
+                    player.lives = Math.min(5, player.lives + 1);
+                    break;
+                case 'weapon':
+                    const weaponNames = Object.keys(weapons);
+                    player.weapon = weaponNames[Math.floor(Math.random() * weaponNames.length)];
+                    break;
+                case 'score':
+                    player.score += 100;
+                    break;
+            }
+            updateUI();
+        }
+
+        function drawGame() {
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw players
+            if (player1.lives > 0) {
+                ctx.fillStyle = player1.color;
+                ctx.fillRect(player1.x, player1.y, player1.width, player1.height);
+                
+                // Draw player glow
+                ctx.shadowColor = player1.color;
+                ctx.shadowBlur = 10;
+                ctx.fillRect(player1.x, player1.y, player1.width, player1.height);
+                ctx.shadowBlur = 0;
+            }
+            
+            if (multiplayerMode && player2.lives > 0) {
+                ctx.fillStyle = player2.color;
+                ctx.fillRect(player2.x, player2.y, player2.width, player2.height);
+                
+                // Draw player glow
+                ctx.shadowColor = player2.color;
+                ctx.shadowBlur = 10;
+                ctx.fillRect(player2.x, player2.y, player2.width, player2.height);
+                ctx.shadowBlur = 0;
+            }
+            
+            // Draw bullets
+            bullets.forEach(bullet => {
+                ctx.fillStyle = bullet.color;
+                ctx.shadowColor = bullet.color;
+                ctx.shadowBlur = 5;
+                ctx.fillRect(bullet.x, bullet.y, 5, 10);
+                ctx.shadowBlur = 0;
+            });
+            
+            // Draw enemies
+            enemies.forEach(enemy => {
+                ctx.fillStyle = enemy.color;
+                ctx.fillRect(enemy.x, enemy.y, enemy.width, enemy.height);
+                
+                // Draw health bar for tanks
+                if (enemy.type === 'tank') {
+                    const healthPercent = enemy.health / enemy.maxHealth;
+                    ctx.fillStyle = '#ff0000';
+                    ctx.fillRect(enemy.x, enemy.y - 10, enemy.width, 5);
+                    ctx.fillStyle = '#00ff00';
+                    ctx.fillRect(enemy.x, enemy.y - 10, enemy.width * healthPercent, 5);
+                }
+            });
+            
+            // Draw powerups
+            powerups.forEach(powerup => {
+                ctx.fillStyle = powerup.color;
+                ctx.shadowColor = powerup.color;
+                ctx.shadowBlur = 10;
+                ctx.fillRect(powerup.x, powerup.y, powerup.width, powerup.height);
+                ctx.shadowBlur = 0;
+            });
+            
+            // Draw explosions
+            explosions.forEach(explosion => {
+                const gradient = ctx.createRadialGradient(
+                    explosion.x, explosion.y, 0,
+                    explosion.x, explosion.y, explosion.size
+                );
+                gradient.addColorStop(0, 'rgba(255, 255, 0, 1)');
+                gradient.addColorStop(0.5, 'rgba(255, 100, 0, 0.8)');
+                gradient.addColorStop(1, 'rgba(255, 0, 0, 0)');
+                
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(explosion.x, explosion.y, explosion.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            
+            // Draw particles
+            particles.forEach(particle => {
+                ctx.fillStyle = particle.color;
+                ctx.globalAlpha = particle.life / 60;
+                ctx.fillRect(particle.x, particle.y, 3, 3);
+                ctx.globalAlpha = 1;
+            });
+        }
+
+        function updateUI() {
+            document.getElementById('score').textContent = player1.score;
+            document.getElementById('lives').textContent = player1.lives;
+            document.getElementById('level').textContent = level;
+            document.getElementById('currentWeapon').textContent = player1.weapon;
+            
+            if (multiplayerMode) {
+                document.getElementById('score2').textContent = player2.score;
+                document.getElementById('lives2').textContent = player2.lives;
+            }
+        }
+
+        function gameOver() {
+            gameRunning = false;
+            const totalScore = player1.score + (multiplayerMode ? player2.score : 0);
+            document.getElementById('finalScore').textContent = totalScore;
+            document.getElementById('gameOver').style.display = 'block';
+        }
+
+        function restartGame() {
+            document.getElementById('gameOver').style.display = 'none';
+            if (multiplayerMode) {
+                startMultiplayer();
+            } else {
+                startSinglePlayer();
+            }
+        }
+
+        function gameLoop() {
+            if (!gameRunning) return;
+            
+            updateGame();
+            drawGame();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Event listeners
+        document.addEventListener('keydown', (e) => {
+            keys[e.key] = true;
+            
+            if (e.key === 'Escape') {
+                gamePaused = !gamePaused;
+            }
+            
+            // Prevent default for game keys
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Enter'].includes(e.key)) {
+                e.preventDefault();
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            keys[e.key] = false;
+        });
+
+        // Weapon selection
+        document.querySelectorAll('.weapon-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.weapon-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                player1.weapon = btn.dataset.weapon;
+                if (multiplayerMode) {
+                    player2.weapon = btn.dataset.weapon;
+                }
+                updateUI();
+            });
+        });
+
+        // Resize canvas
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+
+        // Initialize
+        createStars();
+        
+        // Auto-start single player
+        setTimeout(() => {
+            startSinglePlayer();
+        }, 1000);
+    </script>
+</body>
+</html>
